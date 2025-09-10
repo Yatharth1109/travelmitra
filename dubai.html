@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TravelMitra — Dubai Planner (Prototype)</title>
+  <!-- Tailwind via CDN for quick, pretty UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Fallback styles if Tailwind CDN fails */
+    .fallback * { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+  </style>
+</head>
+<body class="bg-white text-gray-900 fallback">
+  <header class="sticky top-0 z-10 bg-white/80 backdrop-blur border-b">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+      <h1 class="text-2xl font-semibold">TravelMitra — Dubai Planner 🕌✨</h1>
+      <div class="text-sm opacity-70">Built for OpenAI Next Wave</div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 grid gap-6">
+    <!-- Controls -->
+    <section class="grid gap-4 p-4 rounded-2xl border shadow-sm">
+      <div class="grid md:grid-cols-5 gap-3">
+        <div class="grid gap-1">
+          <label class="text-sm font-medium">Destination</label>
+          <select id="destination" class="border rounded-xl px-3 py-2">
+            <option>Dubai</option>
+          </select>
+        </div>
+        <div class="grid gap-1">
+          <label class="text-sm font-medium">Days</label>
+          <input id="days" type="number" min="2" max="10" value="4" class="border rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid gap-1">
+          <label class="text-sm font-medium">Budget</label>
+          <select id="budget" class="border rounded-xl px-3 py-2">
+            <option value="budget">Budget</option>
+            <option value="mid" selected>Mid</option>
+            <option value="mid-high">Mid-High</option>
+            <option value="luxury">Luxury</option>
+          </select>
+        </div>
+        <div class="grid gap-1">
+          <label class="text-sm font-medium">Traveler Type</label>
+          <select id="travelType" class="border rounded-xl px-3 py-2">
+            <option value="women" selected>Women (solo/friends)</option>
+            <option value="family">Family</option>
+            <option value="solo">Solo</option>
+            <option value="group">Group</option>
+          </select>
+        </div>
+        <div class="grid gap-1">
+          <label class="text-sm font-medium">Max stay price / night (USD)</label>
+          <input id="maxPrice" type="number" min="15" max="300" value="60" class="border rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 pt-2">
+        <label class="flex items-center gap-2 text-sm"><input id="preferVeg" type="checkbox" checked /> Prefer vegetarian</label>
+        <div class="ml-auto flex items-center gap-2">
+          <span class="inline-flex items-center text-xs px-2 py-1 rounded-full bg-gray-100 border border-gray-200">Offline demo — no API key needed</span>
+          <button id="genBtn" class="px-4 py-2 rounded-xl bg-black text-white hover:opacity-90">Generate Plan</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Output container -->
+    <section id="output" class="grid gap-3 text-center p-10 border rounded-2xl">
+      <div class="text-lg">Set your preferences and click <span class="font-semibold">Generate Plan</span>.</div>
+      <div class="text-sm text-gray-500">You’ll get area to stay, veg food picks, and an ordered itinerary that minimizes travel time.</div>
+    </section>
+
+    <!-- How to extend -->
+    <section class="rounded-2xl border p-4 bg-gray-50">
+      <details>
+        <summary class="cursor-pointer font-semibold">How to plug in real AI & Places data later</summary>
+        <div class="text-sm leading-6 mt-3">
+          <ol class="list-decimal list-inside grid gap-2">
+            <li>Run a small backend (Python/Flask or Node/Express). Endpoint <code>/api/plan</code> accepts form and returns JSON.</li>
+            <li>Use OpenAI for itinerary reasoning and Google Places/Foursquare for live stays & restaurants.</li>
+            <li>Replace <code>generatePlan()</code> with a <code>fetch('/api/plan')</code> call. UI remains unchanged.</li>
+          </ol>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="max-w-5xl mx-auto px-4 py-10 text-center text-xs text-gray-500">
+    Built by Rishika for Next Wave — Demo dataset © 2025. No affiliation with listed places.
+  </footer>
+
+  <script>
+    // ---- Demo Data (Dubai only) ----
+    const DUBAI = {
+      areas: [
+        { name: "Deira", safety: 4, budget: "budget", notes: "Old Dubai, souks, Creek, metro access" },
+        { name: "Bur Dubai", safety: 4, budget: "mid", notes: "Central, Meena Bazaar (Indian stores), metro" },
+        { name: "Dubai Marina", safety: 5, budget: "mid-high", notes: "Beachside, promenade, nightlife" },
+      ],
+      stays: [
+        { name: "Zain East Hotel", area: "Deira", price: 45, type: "hotel" },
+        { name: "Backpacker 16", area: "Dubai Marina", price: 22, type: "hostel" },
+        { name: "Citymax Bur Dubai", area: "Bur Dubai", price: 55, type: "hotel" },
+      ],
+      vegFood: [
+        { name: "Rasoi Ghar", area: "Bur Dubai", cost: "₹₹", cuisine: "Gujarati/Rajasthani thali" },
+        { name: "Saravana Bhavan", area: "Bur Dubai", cost: "₹₹", cuisine: "South Indian" },
+        { name: "Bikanervala", area: "Deira", cost: "₹₹", cuisine: "North Indian/Chaat" },
+        { name: "Govinda's Jumeirah", area: "Jumeirah", cost: "₹₹₹", cuisine: "Pure veg, multi-cuisine" },
+      ],
+      sights: [
+        { name: "Old Dubai & Creek Abra", area: "Deira", time: 2.5, type: "culture" },
+        { name: "Gold & Spice Souks", area: "Deira", time: 2, type: "market" },
+        { name: "Dubai Frame", area: "Zabeel", time: 1.5, type: "view" },
+        { name: "Burj Khalifa & Dubai Mall", area: "Downtown", time: 4, type: "landmark" },
+        { name: "Dubai Marina Walk & JBR Beach", area: "Dubai Marina", time: 3, type: "beach" },
+        { name: "Desert Safari (evening)", area: "Outskirts", time: 6, type: "experience" },
+        { name: "Museum of the Future (optional)", area: "Trade Centre", time: 2, type: "museum" },
+      ],
+      transitTips: [
+        "Use the Metro (Red/Green lines) + Nol card to save money.",
+        "Taxis are safe; prefer official RTA or Careem/Uber.",
+      ],
+      culture: [
+        "Dress modestly at religious places; shoulders/knees covered.",
+        "Public displays of affection are discouraged.",
+      ],
+      phrases: [
+        { local: "Shukran", meaning: "Thank you" },
+        { local: "La shukran", meaning: "No, thanks" },
+      ],
+    };
+
+    const BUDGET_MAP = { budget: 1, mid: 2, "mid-high": 3, luxury: 4 };
+
+    function pickArea(areas, budgetPref) {
+      const sorted = [...areas].sort((a, b) => {
+        const bScore = b.safety * 2 - Math.abs(BUDGET_MAP[b.budget] - BUDGET_MAP[budgetPref || "mid"]);
+        const aScore = a.safety * 2 - Math.abs(BUDGET_MAP[a.budget] - BUDGET_MAP[budgetPref || "mid"]);
+        return bScore - aScore;
+      });
+      return sorted[0];
+    }
+
+    function pickStay(stays, area, maxPrice) {
+      const candidates = stays
+        .filter((s) => (area ? s.area.includes(area.name) || s.area === area.name : true))
+        .filter((s) => (maxPrice ? s.price <= maxPrice : true));
+      const chosen = candidates.sort((a, b) => a.price - b.price)[0] || stays[0];
+      return chosen;
+    }
+
+    function pickVeg(vegFood, area) {
+      const primaryArea = area?.name || "";
+      const preferred = vegFood.filter((v) => v.area.includes(primaryArea));
+      const top = (preferred.length ? preferred : vegFood).slice(0, 5);
+      return top;
+    }
+
+    function planDays(sights, days, anchorArea) {
+      const pool = [...sights];
+      const grouped = {};
+      for (const s of pool) {
+        const key = s.area;
+        grouped[key] = grouped[key] || [];
+        grouped[key].push(s);
+      }
+      const orderAreas = Object.keys(grouped).sort((a, b) => {
+        const aScore = (a === anchorArea?.name ? 100 : 0) + grouped[a].length;
+        const bScore = (b === anchorArea?.name ? 100 : 0) + grouped[b].length;
+        return bScore - aScore;
+      });
+      const slotsPerDay = 3; // morning/afternoon/evening
+      const totalSlots = Math.min(days * slotsPerDay, pool.length);
+      const flat = orderAreas.flatMap((ar) => grouped[ar]);
+      const selection = flat.slice(0, totalSlots);
+      const daysArr = Array.from({ length: days }, () => []);
+      selection.forEach((s, i) => {
+        daysArr[i % days].push(s);
+      });
+      return daysArr;
+    }
+
+    function chip(text) {
+      const span = document.createElement('span');
+      span.className = "inline-flex items-center text-xs px-2 py-1 rounded-full bg-gray-100 border border-gray-200";
+      span.textContent = text;
+      return span;
+    }
+
+    function toMapsLink(q) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+    }
+
+    function renderPlan(plan, days, destination) {
+      const out = document.getElementById('output');
+      out.className = "grid gap-6";
+      out.innerHTML = "";
+
+      // Top cards: Area/Stay, Food, Tips
+      const grid = document.createElement('div');
+      grid.className = "grid md:grid-cols-3 gap-4";
+
+      // Stay card
+      const stayCard = document.createElement('div');
+      stayCard.className = "border rounded-2xl p-4 shadow-sm";
+      stayCard.innerHTML = `
+        <div class="text-sm mb-2">Suggested base area</div>
+        <h3 class="text-xl font-semibold">${plan.area.name}</h3>
+        <p class="text-sm text-gray-600 mb-3">${plan.area.notes}</p>
+        <div id="stayChips" class="flex flex-wrap gap-2 mb-4"></div>
+        <div class="h-px bg-gray-200 my-3"></div>
+        <div class="text-sm mb-1">Stay suggestion</div>
+        <div class="font-medium">${plan.stay.name}</div>
+        <div class="text-sm text-gray-600">${plan.stay.type} · ${plan.stay.area} · ~$${plan.stay.price}/night</div>
+        <a href="${toMapsLink(plan.stay.name + ' ' + destination)}" target="_blank" rel="noreferrer" class="inline-block mt-3 text-sm underline">Open in Maps</a>
+      `;
+      grid.appendChild(stayCard);
+      const chips = stayCard.querySelector('#stayChips');
+      chips.appendChild(chip(`Safety ${plan.area.safety}/5`));
+      chips.appendChild(chip(`Budget: ${plan.area.budget}`));
+      if (document.getElementById('travelType').value === 'women') chips.appendChild(chip('Women-safe pick'));
+
+      // Food card
+      const foodCard = document.createElement('div');
+      foodCard.className = "border rounded-2xl p-4 shadow-sm";
+      let foodList = '<div class="text-sm mb-2">Vegetarian/Indian food nearby</div><ul class="grid gap-2">';
+      plan.veg.forEach((v) => {
+        foodList += `
+          <li class="flex items-start justify-between gap-3">
+            <div>
+              <div class="font-medium">${v.name}</div>
+              <div class="text-xs text-gray-600">${v.cuisine} · ${v.area} · ${v.cost}</div>
+            </div>
+            <a class="text-xs underline" target="_blank" rel="noreferrer" href="${toMapsLink(v.name + ' ' + destination)}">Map</a>
+          </li>`;
+      });
+      foodList += '</ul>';
+      foodCard.innerHTML = foodList;
+      grid.appendChild(foodCard);
+
+      // Tips card
+      const tipsCard = document.createElement('div');
+      tipsCard.className = "border rounded-2xl p-4 shadow-sm";
+      tipsCard.innerHTML = `
+        <div class="text-sm mb-2">Local tips</div>
+        <div class="mb-2 text-xs uppercase tracking-wide text-gray-500">Transit</div>
+        <ul class="list-disc list-inside text-sm mb-3">${plan.transitTips.map(t => `<li>${t}</li>`).join('')}</ul>
+        <div class="mb-2 text-xs uppercase tracking-wide text-gray-500">Culture</div>
+        <ul class="list-disc list-inside text-sm mb-3">${plan.culture.map(t => `<li>${t}</li>`).join('')}</ul>
+        <div class="mb-2 text-xs uppercase tracking-wide text-gray-500">Useful phrases</div>
+        <div class="flex flex-wrap gap-2">${plan.phrases.map(p => `<div class="px-2 py-1 rounded-lg bg-gray-100 text-xs border">${p.local} — ${p.meaning}</div>`).join('')}</div>
+      `;
+      grid.appendChild(tipsCard);
+
+      out.appendChild(grid);
+
+      // Itinerary
+      const itin = document.createElement('div');
+      itin.className = "border rounded-2xl p-4 shadow-sm";
+      itin.innerHTML = `
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xl font-semibold">Smart Itinerary — ${days} days</h3>
+          <div class="text-xs text-gray-500">Ordered to minimize hops; ~morning/afternoon/evening per day</div>
+        </div>
+        <div id="daysWrap" class="grid md:grid-cols-2 gap-4"></div>
+      `;
+
+      const daysWrap = itin.querySelector('#daysWrap');
+      plan.daysPlan.forEach((day, idx) => {
+        const card = document.createElement('div');
+        card.className = "rounded-xl border p-3";
+        let items = '';
+        day.forEach((s, i) => {
+          items += `
+            <li class="flex items-start gap-2">
+              <span class="mt-1 h-6 min-w-6 grid place-items-center rounded-full border text-xs">${i + 1}</span>
+              <div>
+                <div class="font-medium">${s.name}</div>
+                <div class="text-xs text-gray-600">${s.area} · ~${s.time} hrs · ${s.type}</div>
+                <a class="text-xs underline" target="_blank" rel="noreferrer" href="${toMapsLink(s.name + ' ' + destination)}">Open in Maps</a>
+              </div>
+            </li>`;
+        });
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="font-semibold">Day ${idx + 1}</div>
+            <div class="text-xs text-gray-500">Base: ${plan.area.name}</div>
+          </div>
+          <ol class="mt-2 grid gap-2">${items}</ol>`;
+        daysWrap.appendChild(card);
+      });
+
+      out.appendChild(itin);
+
+      // Export buttons
+      const actions = document.createElement('div');
+      actions.className = "flex gap-3";
+      const dl = document.createElement('button');
+      dl.className = "px-4 py-2 rounded-xl border";
+      dl.textContent = 'Download Plan (JSON)';
+      dl.onclick = () => {
+        const data = { destination, days, plan };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `travelmitra_${destination}_${days}d.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      const pr = document.createElement('button');
+      pr.className = "px-4 py-2 rounded-xl border";
+      pr.textContent = 'Print / Save as PDF';
+      pr.onclick = () => window.print();
+      actions.appendChild(dl);
+      actions.appendChild(pr);
+      out.appendChild(actions);
+    }
+
+    function generatePlan() {
+      const destination = document.getElementById('destination').value;
+      const days = Math.max(2, Math.min(10, parseInt(document.getElementById('days').value || '4', 10)));
+      const budget = document.getElementById('budget').value;
+      const travelType = document.getElementById('travelType').value;
+      const preferVeg = document.getElementById('preferVeg').checked;
+      const maxStayPrice = parseFloat(document.getElementById('maxPrice').value || '60');
+
+      // Area + stay
+      const area = pickArea(DUBAI.areas, budget);
+      const stay = pickStay(DUBAI.stays, area, maxStayPrice);
+      // Veg spots
+      const veg = preferVeg ? pickVeg(DUBAI.vegFood, area) : DUBAI.vegFood.slice(0, 3);
+      // Itinerary
+      const daysPlan = planDays(DUBAI.sights, Number(days) || 3, area);
+
+      const plan = { area, stay, veg, daysPlan, transitTips: DUBAI.transitTips, culture: DUBAI.culture, phrases: DUBAI.phrases };
+      renderPlan(plan, days, destination);
+    }
+
+    document.getElementById('genBtn').addEventListener('click', generatePlan);
+  </script>
+</body>
+</html>
